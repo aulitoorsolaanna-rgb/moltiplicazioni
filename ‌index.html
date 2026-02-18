@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Moltiplicazioni in colonna (H-DA-U)</title>
+  <style>
+    :root{
+      --h:#e8f0ff; --da:#e9ffe8; --u:#fff2e6;
+      --active:#fff6cf; --ok:#1f8f4e; --no:#c0392b;
+      --border:rgba(35,60,80,.18);
+      --pit:#7b61ff; --pitHover:#6a52ee;
+
+      --chip:#ffffff;
+      --chipBorder:rgba(35,60,80,.18);
+      --chipShadow:0 6px 14px rgba(0,0,0,.08);
+    }
+
+    body{font-family:Arial,sans-serif;background:#f7fbff;margin:0;padding:20px;display:flex;justify-content:center}
+    .wrap{display:flex;gap:18px;align-items:flex-start;max-width:1100px;width:100%}
+    .card{background:#fff;border-radius:14px;box-shadow:0 10px 24px rgba(0,0,0,.08);padding:16px}
+    h1{margin:0 0 10px 0;color:#2a5d9f;font-size:22px}
+
+    .top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px}
+    select{border-radius:12px;border:1px solid var(--border);padding:8px 10px;font-size:14px;background:#fff}
+    button{border-radius:12px;padding:10px 14px;font-size:15px;cursor:pointer;border:none}
+
+    .btnOk{background:#3bb36b;color:#fff}
+    .btnPit{background:var(--pit);color:#fff;box-shadow:0 8px 18px rgba(123,97,255,.25)}
+    .btnPit:hover{background:var(--pitHover)}
+
+    .row{display:grid;grid-template-columns:64px repeat(3,74px);gap:10px;align-items:center;margin:8px 0}
+    .left{text-align:right;color:#6b7a8a;font-size:20px;padding-right:6px}
+    .head{font-weight:800;color:#6b7a8a;font-size:15px}
+
+    .cell{height:62px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;border:2px solid rgba(35,60,80,.10)}
+    .h{background:var(--h)} .da{background:var(--da)} .u{background:var(--u)}
+    .empty{background:transparent;border:2px dashed rgba(35,60,80,.16);color:transparent}
+    .line{grid-column:2/5;border-top:4px solid #202020;border-radius:2px;height:0;margin-top:2px}
+
+    /* Risultato */
+    input.d{
+      height:62px;width:74px;border-radius:12px;border:2px solid var(--border);
+      background:#fff;font-size:28px;font-weight:900;text-align:center;outline:none;
+      caret-color: transparent;
+    }
+
+    /* Riporti */
+    .carryRow{margin-top:2px}
+    input.carry{
+      height:38px;width:74px;border-radius:12px;border:2px solid rgba(35,60,80,.14);
+      background:#fff;font-size:18px;font-weight:900;text-align:center;outline:none;
+      caret-color: transparent;
+    }
+    .carrySpacer{
+      height:38px;width:74px;border-radius:12px;
+      border:2px dashed rgba(35,60,80,.16); background:transparent;
+    }
+
+    /* Evidenziazione campo attivo (sia riporti che risultato) */
+    .active{
+      background:var(--active)!important;
+      border-color:rgba(255,177,0,.8)!important;
+    }
+
+    .hide{display:none}
+    #msg{margin-top:10px;font-weight:900;font-size:18px;min-height:22px}
+    .hint{margin-top:6px;color:#6b7a8a;font-size:13px}
+
+    /* Barra centrale numeri 0-9 */
+    .centerBar{
+      margin-top:14px;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:10px;
+    }
+
+    .digitsRow{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      justify-content:center;
+      touch-action: manipulation;
+      user-select:none;
+    }
+
+    .digitBtn{
+      width:62px;height:58px;
+      border-radius:14px;
+      background:var(--chip);
+      border:2px solid var(--chipBorder);
+      box-shadow: var(--chipShadow);
+      font-size:22px;
+      font-weight:900;
+      color:#223344;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      -webkit-tap-highlight-color: transparent;
+      cursor:pointer;
+    }
+    .digitBtn:active{transform:scale(0.98)}
+
+    /* Tre tasti vicini (X, Pulisci, Nuovo) */
+    .toolsRow{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      justify-content:center;
+      align-items:center;
+    }
+
+    .toolBtn{
+      height:46px;
+      padding:0 14px;
+      border-radius:12px;
+      font-size:16px;
+      font-weight:800;
+      border:2px solid var(--chipBorder);
+      background:#fff;
+      box-shadow: var(--chipShadow);
+      cursor:pointer;
+    }
+    .toolDanger{background:#ffecec;border-color:rgba(192,57,43,.25)}
+    .toolSoft{background:#eef6ff}
+    .toolNew{background:#e9ffe8}
+
+    /* Pitagorica a lato */
+    .pit{display:none;min-width:320px}
+    table{border-collapse:collapse}
+    td{border:1px solid #cfcfcf;padding:6px;width:28px;text-align:center;font-size:12px}
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="card" style="flex:1">
+      <h1>Moltiplicazioni in colonna</h1>
+
+      <div class="top">
+        <div>
+          <b>Modalità:</b>
+          <select id="mode">
+            <option value="no">Senza riporti</option>
+            <option value="yes">Con riporti</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btnPit" id="btnPit">Tabella pitagorica</button>
+          <button class="btnOk" id="btnCheck">Controlla</button>
+        </div>
+      </div>
+
+      <!-- Intestazione -->
+      <div class="row">
+        <div class="left"></div>
+        <div class="head">H</div>
+        <div class="head">DA</div>
+        <div class="head">U</div>
+      </div>
+
+      <!-- Riporti (solo con riporti) -->
+      <div class="row carryRow hide" id="carryRow">
+        <div class="left"></div>
+        <input class="carry" id="c_h" inputmode="none" maxlength="1" readonly>
+        <input class="carry" id="c_da" inputmode="none" maxlength="1" readonly>
+        <div class="carrySpacer"></div>
+      </div>
+
+      <!-- Moltiplicando -->
+      <div class="row">
+        <div class="left"></div>
+        <div class="cell h" id="a_h"></div>
+        <div class="cell da" id="a_da"></div>
+        <div class="cell u" id="a_u"></div>
+      </div>
+
+      <!-- Moltiplicatore -->
+      <div class="row">
+        <div class="left">×</div>
+        <div class="cell empty"></div>
+        <div class="cell empty"></div>
+        <div class="cell u" id="b_u"></div>
+      </div>
+
+      <!-- Linea -->
+      <div class="row">
+        <div class="left"></div>
+        <div class="line"></div>
+      </div>
+
+      <!-- Risultato -->
+      <div class="row">
+        <div class="left"></div>
+        <input class="d h" id="r_h" inputmode="none" maxlength="1" readonly>
+        <input class="d da" id="r_da" inputmode="none" maxlength="1" readonly>
+        <input class="d u" id="r_u" inputmode="none" maxlength="1" readonly>
+      </div>
+
+      <div id="msg"></div>
+      <div class="hint">Sulla LIM: tocca la casella (riporto o risultato) e poi tocca un numero qui sotto.</div>
+
+      <!-- BARRA CENTRALE: numeri + strumenti -->
+      <div class="centerBar">
+        <div class="digitsRow" id="digitsRow" aria-label="Numeri 0-9">
+          <div class="digitBtn" data-d="0">0</div>
+          <div class="digitBtn" data-d="1">1</div>
+          <div class="digitBtn" data-d="2">2</div>
+          <div class="digitBtn" data-d="3">3</div>
+          <div class="digitBtn" data-d="4">4</div>
+          <div class="digitBtn" data-d="5">5</div>
+          <div class="digitBtn" data-d="6">6</div>
+          <div class="digitBtn" data-d="7">7</div>
+          <div class="digitBtn" data-d="8">8</div>
+          <div class="digitBtn" data-d="9">9</div>
+        </div>
+
+        <div class="toolsRow">
+          <button class="toolBtn toolDanger" id="btnX">✕</button>
+          <button class="toolBtn toolSoft" id="btnClear">Pulisci</button>
+          <button class="toolBtn toolNew" id="btnNew">Nuovo</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabella pitagorica -->
+    <div class="card pit" id="pitCard">
+      <h1 style="font-size:18px;margin-bottom:8px">Tabella pitagorica</h1>
+      <table id="pit"></table>
+      <div class="hint">È nascosta di default. Mostrala solo come aiuto.</div>
+    </div>
+  </div>
+
+<script>
+  let A=0, B=0, PROD=0;
+
+  const mode = document.getElementById('mode');
+  const carryRow = document.getElementById('carryRow');
+
+  const a_h = document.getElementById('a_h');
+  const a_da = document.getElementById('a_da');
+  const a_u = document.getElementById('a_u');
+  const b_u = document.getElementById('b_u');
+
+  const r_h = document.getElementById('r_h');
+  const r_da = document.getElementById('r_da');
+  const r_u = document.getElementById('r_u');
+
+  const c_h = document.getElementById('c_h');
+  const c_da = document.getElementById('c_da');
+
+  const msg = document.getElementById('msg');
+  const pitCard = document.getElementById('pitCard');
+
+  // campo attivo per inserimento (LIM)
+  let activeField = r_u;
+
+  function setActive(el){
+    [r_u, r_da, r_h, c_da, c_h].forEach(x => x.classList.remove('active'));
+    activeField = el;
+    el.classList.add('active');
+  }
+
+  // click su caselle: scelgo dove scrivere
+  [r_u, r_da, r_h, c_da, c_h].forEach(el => {
+    el.addEventListener('click', () => {
+      if((el === c_da || el === c_h) && mode.value !== 'yes') return;
+      setActive(el);
+    });
+  });
+
+  function clearAll(){
+    r_h.value=''; r_da.value=''; r_u.value='';
+    c_h.value=''; c_da.value='';
+    msg.textContent=''; msg.style.color='';
+    setActive(r_u);
+  }
+
+  function hasCarry(a,b){
+    const u = a % 10;
+    const da = Math.floor(a/10) % 10;
+    const stepU = u*b;
+    const carryDA = Math.floor(stepU/10);
+    const stepDA = da*b + carryDA;
+    const carryH = Math.floor(stepDA/10);
+    return (carryDA > 0) || (carryH > 0);
+  }
+
+  function expectedCarries(a,b){
+    const u = a % 10;
+    const da = Math.floor(a/10) % 10;
+    const stepU = u*b;
+    const carryDA = Math.floor(stepU/10);
+    const stepDA = da*b + carryDA;
+    const carryH = Math.floor(stepDA/10);
+    return { carryDA, carryH };
+  }
+
+  function gen(){
+    carryRow.classList.toggle('hide', mode.value !== 'yes');
+
+    // sempre 3 cifre, prodotto entro 999
+    do{
+      A = Math.floor(Math.random()*900) + 100;
+      B = Math.floor(Math.random()*9) + 1;
+      PROD = A*B;
+    } while(PROD > 999);
+
+    // senza riporti: rigenera finché non ci sono riporti
+    if(mode.value === 'no'){
+      let safety = 0;
+      while(hasCarry(A,B) && safety < 4000){
+        A = Math.floor(Math.random()*900) + 100;
+        B = Math.floor(Math.random()*9) + 1;
+        PROD = A*B;
+        safety++;
+        if(PROD <= 999 && !hasCarry(A,B)) break;
+      }
+    }
+
+    const s = String(A);
+    a_h.textContent = s[0];
+    a_da.textContent = s[1];
+    a_u.textContent = s[2];
+    b_u.textContent = String(B);
+
+    clearAll();
+  }
+
+  function check(){
+    const userRes = Number((r_h.value||'0') + (r_da.value||'0') + (r_u.value||'0'));
+
+    if(mode.value === 'yes'){
+      const exp = expectedCarries(A,B);
+      const userCarryDA = Number(c_da.value || '0');
+      const userCarryH  = Number(c_h.value || '0');
+      const carriesOk = (userCarryDA === exp.carryDA) && (userCarryH === exp.carryH);
+
+      if(userRes === PROD && carriesOk){
+        msg.style.color = getComputedStyle(document.documentElement).getPropertyValue('--ok');
+        msg.textContent = '✅ Corretto! (risultato e riporti)';
+      }else{
+        msg.style.color = getComputedStyle(document.documentElement).getPropertyValue('--no');
+        msg.textContent = `❌ Riprova! Risultato: ${PROD} • Riporti: DA=${exp.carryDA}, H=${exp.carryH}`;
+      }
+      return;
+    }
+
+    if(userRes === PROD){
+      msg.style.color = getComputedStyle(document.documentElement).getPropertyValue('--ok');
+      msg.textContent = '✅ Corretto!';
+    }else{
+      msg.style.color = getComputedStyle(document.documentElement).getPropertyValue('--no');
+      msg.textContent = '❌ Riprova! Risultato: ' + PROD;
+    }
+  }
+
+  // Scrittura numero nella casella attiva
+  function typeDigit(d){
+    if((activeField === c_da || activeField === c_h) && mode.value !== 'yes') return;
+    activeField.value = String(d);
+  }
+
+  // Tasto X: cancella la casella attiva
+  function clearActive(){
+    activeField.value = '';
+  }
+
+  // Click sui numeri 0-9
+  document.getElementById('digitsRow').addEventListener('click', (e) => {
+    const d = e.target?.dataset?.d;
+    if(d === undefined) return;
+    typeDigit(d);
+  });
+
+  // Bottoni strumenti vicini
+  document.getElementById('btnX').addEventListener('click', clearActive);
+  document.getElementById('btnClear').addEventListener('click', clearAll);
+  document.getElementById('btnNew').addEventListener('click', gen);
+
+  // toggle pitagorica
+  document.getElementById('btnPit').addEventListener('click', () => {
+    pitCard.style.display = (pitCard.style.display === 'block') ? 'none' : 'block';
+  });
+
+  document.getElementById('btnCheck').addEventListener('click', check);
+  mode.addEventListener('change', gen);
+
+  // tabella pitagorica
+  function buildPit(){
+    const t = document.getElementById('pit');
+    t.innerHTML = '';
+    for(let i=1;i<=10;i++){
+      let tr = document.createElement('tr');
+      for(let j=1;j<=10;j++){
+        let td = document.createElement('td');
+        td.textContent = i*j;
+        tr.appendChild(td);
+      }
+      t.appendChild(tr);
+    }
+  }
+
+  buildPit();
+  gen();
+</script>
+</body>
+</html>
